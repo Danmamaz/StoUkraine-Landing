@@ -53,6 +53,8 @@ npm run typecheck
 
 ## Частина 2 — TODO
 
+> Відкриті питання після правок клієнтки — у [`NOTE_FROM_DANYLO.md`](NOTE_FROM_DANYLO.md).
+
 - `src/lib/lead.ts` → POST на `api/lead` (Resend, rate limit через Upstash, IP через Worker, UTM, час за Києвом)
 - Sanity: схеми (siteSettings, landingPage, product + priceTable, reference, leadForm), Studio, revalidate
 - SEO: OG-зображення, schema.org Product, sitemap, canonical на домені STO
