@@ -11,6 +11,7 @@ export const products: Product[] = [
     id: "stocleyer-w",
     tag: "Продукт 01",
     name: "StoCleyer W",
+    formLabel: "StoCleyer W — імітація дерева",
     title: "StoCleyer W — імітація дерева",
     description:
       "Фасадна дошка для природного дерев'яного вигляду без догляду за деревом. Монтується в системі утеплення або як самостійне облицювання, не гниє і не потребує просочень.",
@@ -53,6 +54,7 @@ export const products: Product[] = [
     id: "stoecoshape",
     tag: "Продукт 02",
     name: "StoEcoshape 20000",
+    formLabel: "StoEcoshape 20000 — еластичні панелі",
     title: "StoEcoshape 20000 — еластичні панелі",
     description:
       "Готові гнучкі панелі з ідеально рівними лініями рустування. Огинають заокруглені поверхні, сумісні з системами утеплення ETICS і вентильованими фасадами.",

@@ -1,8 +1,16 @@
+import type { LeadAudience } from "@/content/types";
+
 export type LeadPayload = {
+  audience: LeadAudience;
   firstName: string;
-  lastName: string;
+  /** Client only */
+  lastName?: string;
+  /** Architect only */
+  company?: string;
   phone: string;
   email?: string;
+  /** Architect only */
+  objectName?: string;
   product?: string;
   objectTypes?: string[];
   notes?: string;

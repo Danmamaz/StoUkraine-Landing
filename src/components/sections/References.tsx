@@ -23,7 +23,7 @@ export default function References({ content, products, labels }: Props) {
   const current = active ? content.items[active.ref] : null;
 
   return (
-    <section id="referencii" aria-labelledby="referencii-title" className="section-y scroll-mt-header bg-sand">
+    <section id="referencii" aria-labelledby="referencii-title" className="section-y scroll-mt-header bg-white">
       <div className="container-page">
         <SectionHeading tag={content.tag} title={content.title} text={content.text} id="referencii-title" />
 

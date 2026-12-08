@@ -1,6 +1,7 @@
 /**
  * Content model of the landing. Shapes mirror the future Sanity documents
- * (siteSettings, landingPage, product, reference, leadForm), so swapping the
+ * (siteSettings, landingPage, product, reference, leadForm, plus the architect,
+ * build-up and comparison blocks of landingPage), so swapping the
  * static files in src/content for GROQ queries touches only src/lib/data.ts.
  */
 
@@ -107,6 +108,8 @@ export type Product = {
   id: string;
   tag: string;
   name: string;
+  /** Option text in the form's product select, e.g. «StoCleyer W — імітація дерева» */
+  formLabel: string;
   title: string;
   description: string;
   images: ImageAsset[];
@@ -132,6 +135,65 @@ export type ReferencesContent = {
   items: Reference[];
 };
 
+/**
+ * Button that leads to the lead form (optionally switching it to the
+ * architect mode). With `file` it becomes a download link instead.
+ */
+export type FormCta = {
+  label: string;
+  audience?: LeadAudience;
+  /** URL of a downloadable file (e.g. technical data sheet PDF) */
+  file?: string;
+};
+
+export type ArchitectContent = {
+  anchor: string;
+  tag: string;
+  title: string;
+  text: string;
+  benefitsTitle: string;
+  benefits: string[];
+  image: ImageAsset;
+  cta: FormCta;
+};
+
+export type BuildUpLayer = { title: string; text: string };
+
+export type SystemBuildUp = {
+  productId: string;
+  title: string;
+  subtitle: string;
+  image: ImageAsset;
+  /** Ordered from the wall outwards */
+  layers: BuildUpLayer[];
+};
+
+export type BuildUpContent = {
+  anchor: string;
+  tag: string;
+  title: string;
+  text: string;
+  systems: SystemBuildUp[];
+  note: string;
+  ctas: FormCta[];
+};
+
+export type ComparisonContent = {
+  anchor: string;
+  tag: string;
+  title: string;
+  text: string;
+  criterionLabel: string;
+  /** Compared solutions; `highlight` marks the STO products */
+  options: { name: string; highlight?: boolean }[];
+  /** `values` follow the order of `options` */
+  rows: { criterion: string; values: string[] }[];
+  note: string;
+  cta: FormCta;
+};
+
+export type LeadAudience = "client" | "architect";
+
 export type LeadFormContent = {
   anchor: string;
   tag: string;
@@ -139,17 +201,26 @@ export type LeadFormContent = {
   text: string;
   requiredHint: string;
   optionalHint: string;
+  /** Accessible name of the client/architect switcher */
+  audienceLabel: string;
+  audiences: Record<LeadAudience, { label: string; title: string; submitLabel: string }>;
   fields: {
     firstName: { label: string; error: string };
+    /** Client mode only */
     lastName: { label: string; error: string };
+    /** Architect mode only */
+    company: { label: string };
     phone: { label: string; placeholder: string; error: string };
     email: { label: string; error: string };
+    /** Architect mode only */
+    objectName: { label: string };
     product: { label: string; emptyOption: string };
     /** Multi-select chips; options are edited in the CMS */
     objectType: { label: string; options: string[] };
-    notes: { label: string; placeholder: string };
+    notes: Record<LeadAudience, { label: string; placeholder: string }>;
   };
-  submitLabel: string;
+  /** Shown right next to the submit button, e.g. response time */
+  responseNote: string;
   sendingLabel: string;
   success: { title: string; text: string; again: string };
   errorText: string;

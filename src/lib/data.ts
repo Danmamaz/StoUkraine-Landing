@@ -5,12 +5,12 @@
  */
 import { site } from "@/content/site";
 import { products } from "@/content/products";
-import { hero, leadForm, references } from "@/content/page";
+import { architect, buildUp, comparison, hero, leadForm, references } from "@/content/page";
 
 export async function getSiteSettings() {
   return site;
 }
 
 export async function getLandingPage() {
-  return { hero, products, references, leadForm };
+  return { hero, products, architect, buildUp, comparison, references, leadForm };
 }

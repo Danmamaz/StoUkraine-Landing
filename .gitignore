@@ -28,3 +28,7 @@ npm-debug.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Client reference materials (mockups, screenshots) — local only
+/*.html
+/image_*.png

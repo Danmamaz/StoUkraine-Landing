@@ -6,7 +6,7 @@ import { telHref } from "@/lib/utils";
 
 type Props = {
   content: LeadFormContent;
-  products: Pick<Product, "id" | "name">[];
+  products: Pick<Product, "id" | "name" | "formLabel">[];
   site: SiteSettings;
 };
 

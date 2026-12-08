@@ -8,7 +8,7 @@ import { useLeadForm } from "./LeadFormContext";
 export default function BuyButton({ productId, label, className }: { productId: string; label: string; className?: string }) {
   const { requestForm } = useLeadForm();
   return (
-    <button type="button" onClick={() => requestForm(productId)} className={buttonClass("primary", "lg", className)}>
+    <button type="button" onClick={() => requestForm({ product: productId })} className={buttonClass("primary", "lg", className)}>
       <ShoppingBag size={18} aria-hidden />
       {label}
     </button>

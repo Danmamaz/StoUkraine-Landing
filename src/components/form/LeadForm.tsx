@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { CheckCircle2, ChevronDown, Loader2 } from "lucide-react";
-import type { LeadFormContent, Product } from "@/content/types";
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { motion, useReducedMotion } from "framer-motion";
+import { CheckCircle2, ChevronDown, Clock, Loader2 } from "lucide-react";
+import type { LeadAudience, LeadFormContent, Product } from "@/content/types";
 import { buttonClass } from "@/components/ui/buttonStyles";
 import { submitLead } from "@/lib/lead";
 import { cn, formatPhone, phoneDigits } from "@/lib/utils";
@@ -10,7 +11,7 @@ import { useLeadForm } from "./LeadFormContext";
 
 type Props = {
   content: LeadFormContent;
-  products: Pick<Product, "id" | "name">[];
+  products: Pick<Product, "id" | "name" | "formLabel">[];
 };
 
 type Errors = Partial<Record<"firstName" | "lastName" | "phone" | "email", string>>;
@@ -36,9 +37,10 @@ function Field({
   error?: string;
   children: ReactNode;
 }) {
+  // Label grows so inputs in a two-column row stay aligned when one label wraps
   return (
-    <div>
-      <label htmlFor={id} className="mb-2 block text-[14px] font-semibold text-ink">
+    <div className="flex flex-col">
+      <label htmlFor={id} className="mb-2 block flex-1 text-[14px] font-semibold text-ink">
         {label}
         {required && <span className="text-danger"> *</span>}
         {!required && optionalHint && <span className="font-normal text-ink-muted"> {optionalHint}</span>}
@@ -53,14 +55,79 @@ function Field({
   );
 }
 
-/** First/last name*, phone* (+380 mask), e-mail, product, object type chips, notes. «Купити» preselects the product. */
+const AUDIENCES: LeadAudience[] = ["client", "architect"];
+
+/** Segmented «Клієнт / Архітектор» toggle (radio group, arrow keys move between options) */
+function AudienceSwitch({ c, value, onChange }: { c: LeadFormContent; value: LeadAudience; onChange: (a: LeadAudience) => void }) {
+  const reduce = useReducedMotion();
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+    e.preventDefault();
+    const next = AUDIENCES[(AUDIENCES.indexOf(value) + 1) % AUDIENCES.length];
+    onChange(next);
+    (e.currentTarget.querySelector(`[data-audience="${next}"]`) as HTMLElement | null)?.focus();
+  };
+
+  return (
+    <div role="radiogroup" aria-label={c.audienceLabel} onKeyDown={onKeyDown} className="grid grid-cols-2 rounded-chip bg-sand-dark p-1">
+      {AUDIENCES.map((a) => {
+        const active = a === value;
+        return (
+          <button
+            key={a}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            tabIndex={active ? 0 : -1}
+            data-audience={a}
+            onClick={() => onChange(a)}
+            className={cn(
+              "relative min-h-11 rounded-chip px-4 text-[14.5px] font-semibold transition-colors duration-200",
+              active ? "text-ink" : "text-ink-muted hover:text-ink",
+            )}
+          >
+            {active && (
+              <motion.span
+                layoutId="audience-pill"
+                aria-hidden
+                transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 38 }}
+                className="absolute inset-0 rounded-chip bg-brand shadow-[0_1px_2px_rgba(35,31,32,0.15)]"
+              />
+            )}
+            <span className="relative">{c.audiences[a].label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * One form, two modes switched at the top.
+ * Client: first/last name*, phone* (+380 mask), e-mail, product, object type chips, notes.
+ * Architect: name*, company, phone*, e-mail, object name, product, object type chips, comment.
+ * «Купити» preselects the product; the architect CTAs switch the mode.
+ */
 export default function LeadForm({ content: c, products }: Props) {
-  const { product, setProduct, focusRequest } = useLeadForm();
+  const { product, setProduct, audience, setAudience, focusRequest } = useLeadForm();
   const uid = useId();
-  const ids = { firstName: `${uid}-first-name`, lastName: `${uid}-last-name`, phone: `${uid}-phone`, email: `${uid}-email`, product: `${uid}-product`, notes: `${uid}-notes` };
+  const ids = {
+    firstName: `${uid}-first-name`,
+    lastName: `${uid}-last-name`,
+    company: `${uid}-company`,
+    phone: `${uid}-phone`,
+    email: `${uid}-email`,
+    objectName: `${uid}-object-name`,
+    product: `${uid}-product`,
+    notes: `${uid}-notes`,
+  };
+  const isArchitect = audience === "architect";
+  const mode = c.audiences[audience];
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  const [company, setCompany] = useState("");
+  const [objectName, setObjectName] = useState("");
   const [objectTypes, setObjectTypes] = useState<string[]>([]);
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -81,7 +148,7 @@ export default function LeadForm({ content: c, products }: Props) {
   const validate = (): Errors => {
     const e: Errors = {};
     if (firstName.trim().length < 2) e.firstName = c.fields.firstName.error;
-    if (lastName.trim().length < 2) e.lastName = c.fields.lastName.error;
+    if (!isArchitect && lastName.trim().length < 2) e.lastName = c.fields.lastName.error;
     if (phoneDigits(phone).length !== 9) e.phone = c.fields.phone.error;
     if (email.trim() && !EMAIL_RE.test(email.trim())) e.email = c.fields.email.error;
     return e;
@@ -91,7 +158,7 @@ export default function LeadForm({ content: c, products }: Props) {
   useEffect(() => {
     if (touched) setErrors(validate());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firstName, lastName, phone, email, touched]);
+  }, [firstName, lastName, phone, email, touched, audience]);
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -107,10 +174,13 @@ export default function LeadForm({ content: c, products }: Props) {
     try {
       const productName = products.find((p) => p.id === product)?.name;
       const res = await submitLead({
+        audience,
         firstName: firstName.trim(),
-        lastName: lastName.trim(),
+        lastName: isArchitect ? undefined : lastName.trim(),
+        company: (isArchitect && company.trim()) || undefined,
         phone: `+380${phoneDigits(phone)}`,
         email: email.trim() || undefined,
+        objectName: (isArchitect && objectName.trim()) || undefined,
         product: productName,
         objectTypes: objectTypes.length ? objectTypes : undefined,
         notes: notes.trim() || undefined,
@@ -125,6 +195,8 @@ export default function LeadForm({ content: c, products }: Props) {
   const reset = () => {
     setFirstName("");
     setLastName("");
+    setCompany("");
+    setObjectName("");
     setObjectTypes([]);
     setPhone("");
     setEmail("");
@@ -153,7 +225,12 @@ export default function LeadForm({ content: c, products }: Props) {
 
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-5">
-      <p className="text-small text-ink-muted">{c.requiredHint}</p>
+      <AudienceSwitch c={c} value={audience} onChange={setAudience} />
+
+      <div>
+        <p className="font-display text-[19px] font-extrabold leading-snug text-ink">{mode.title}</p>
+        <p className="mt-1 text-small text-ink-muted">{c.requiredHint}</p>
+      </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
         <Field id={ids.firstName} label={c.fields.firstName.label} required error={errors.firstName}>
@@ -170,51 +247,78 @@ export default function LeadForm({ content: c, products }: Props) {
           />
         </Field>
 
-        <Field id={ids.lastName} label={c.fields.lastName.label} required error={errors.lastName}>
+        {isArchitect ? (
+          <Field id={ids.company} label={c.fields.company.label} optionalHint={c.optionalHint}>
+            <input
+              id={ids.company}
+              name="company"
+              autoComplete="organization"
+              value={company}
+              onChange={(e) => setCompany(e.target.value)}
+              className={cn(inputClass, "h-12 border-line-strong/70")}
+            />
+          </Field>
+        ) : (
+          <Field id={ids.lastName} label={c.fields.lastName.label} required error={errors.lastName}>
+            <input
+              id={ids.lastName}
+              name="lastName"
+              autoComplete="family-name"
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+              aria-invalid={!!errors.lastName}
+              aria-describedby={errors.lastName ? `${ids.lastName}-error` : undefined}
+              className={cn(inputClass, "h-12", border("lastName"))}
+            />
+          </Field>
+        )}
+      </div>
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field id={ids.phone} label={c.fields.phone.label} required error={errors.phone}>
           <input
-            id={ids.lastName}
-            name="lastName"
-            autoComplete="family-name"
-            value={lastName}
-            onChange={(e) => setLastName(e.target.value)}
-            aria-invalid={!!errors.lastName}
-            aria-describedby={errors.lastName ? `${ids.lastName}-error` : undefined}
-            className={cn(inputClass, "h-12", border("lastName"))}
+            id={ids.phone}
+            name="phone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder={c.fields.phone.placeholder}
+            value={phone}
+            onFocus={() => !phone && setPhone("+380 ")}
+            onBlur={() => phone.trim() === "+380" && setPhone("")}
+            onChange={(e) => setPhone(formatPhone(e.target.value) || "+380 ")}
+            aria-invalid={!!errors.phone}
+            aria-describedby={errors.phone ? `${ids.phone}-error` : undefined}
+            className={cn(inputClass, "h-12 tabular-nums", border("phone"))}
+          />
+        </Field>
+
+        <Field id={ids.email} label={c.fields.email.label} optionalHint={c.optionalHint} error={errors.email}>
+          <input
+            id={ids.email}
+            name="email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            aria-invalid={!!errors.email}
+            aria-describedby={errors.email ? `${ids.email}-error` : undefined}
+            className={cn(inputClass, "h-12", border("email"))}
           />
         </Field>
       </div>
 
-      <Field id={ids.phone} label={c.fields.phone.label} required error={errors.phone}>
-        <input
-          id={ids.phone}
-          name="phone"
-          type="tel"
-          inputMode="tel"
-          autoComplete="tel"
-          placeholder={c.fields.phone.placeholder}
-          value={phone}
-          onFocus={() => !phone && setPhone("+380 ")}
-          onBlur={() => phone.trim() === "+380" && setPhone("")}
-          onChange={(e) => setPhone(formatPhone(e.target.value) || "+380 ")}
-          aria-invalid={!!errors.phone}
-          aria-describedby={errors.phone ? `${ids.phone}-error` : undefined}
-          className={cn(inputClass, "h-12 tabular-nums", border("phone"))}
-        />
-      </Field>
-
-      <Field id={ids.email} label={c.fields.email.label} optionalHint={c.optionalHint} error={errors.email}>
-        <input
-          id={ids.email}
-          name="email"
-          type="email"
-          autoComplete="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          aria-invalid={!!errors.email}
-          aria-describedby={errors.email ? `${ids.email}-error` : undefined}
-          className={cn(inputClass, "h-12", border("email"))}
-        />
-      </Field>
+      {isArchitect && (
+        <Field id={ids.objectName} label={c.fields.objectName.label} optionalHint={c.optionalHint}>
+          <input
+            id={ids.objectName}
+            name="objectName"
+            value={objectName}
+            onChange={(e) => setObjectName(e.target.value)}
+            className={cn(inputClass, "h-12 border-line-strong/70")}
+          />
+        </Field>
+      )}
 
       <Field id={ids.product} label={c.fields.product.label} optionalHint={c.optionalHint}>
         <div className="relative">
@@ -228,7 +332,7 @@ export default function LeadForm({ content: c, products }: Props) {
             <option value="">{c.fields.product.emptyOption}</option>
             {products.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name}
+                {p.formLabel}
               </option>
             ))}
           </select>
@@ -261,12 +365,12 @@ export default function LeadForm({ content: c, products }: Props) {
         </div>
       </fieldset>
 
-      <Field id={ids.notes} label={c.fields.notes.label} optionalHint={c.optionalHint}>
+      <Field id={ids.notes} label={c.fields.notes[audience].label} optionalHint={c.optionalHint}>
         <textarea
           id={ids.notes}
           name="notes"
           rows={4}
-          placeholder={c.fields.notes.placeholder}
+          placeholder={c.fields.notes[audience].placeholder}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           className={cn(inputClass, "resize-y py-3 border-line-strong/70")}
@@ -287,10 +391,16 @@ export default function LeadForm({ content: c, products }: Props) {
         </p>
       )}
 
-      <button type="submit" disabled={sending} className={buttonClass("dark", "lg", "w-full")}>
-        {sending && <Loader2 size={18} className="animate-spin" aria-hidden />}
-        {sending ? c.sendingLabel : c.submitLabel}
-      </button>
+      <div className="grid gap-3">
+        <button type="submit" disabled={sending} className={buttonClass("dark", "lg", "w-full text-center")}>
+          {sending && <Loader2 size={18} className="animate-spin" aria-hidden />}
+          {sending ? c.sendingLabel : mode.submitLabel}
+        </button>
+        <p className="flex items-center gap-2.5 rounded-button bg-brand-soft px-4 py-3 text-[14px] font-semibold text-ink">
+          <Clock size={18} aria-hidden className="shrink-0" />
+          {c.responseNote}
+        </p>
+      </div>
       <p className="text-[12.5px] leading-relaxed text-ink-muted">{c.privacyNote}</p>
     </form>
   );
